@@ -79,10 +79,12 @@ enum MockCustomerModels {
                     currencyCode: location.currencyCode ?? "USD",
                     countryCode: location.countryCode,
                     region: location.region,
-                    agePolicy: agePolicy(for: location)
+                    agePolicy: agePolicy(for: location),
+                    pushTopic: "ll-push-v2-mock-loc-\(location.id.lowercased())"
                 )
 
-            }
+            },
+            pushCampaigns: .init(available: true, storeTopic: "ll-push-v2-mock-store")
         )
 
     }

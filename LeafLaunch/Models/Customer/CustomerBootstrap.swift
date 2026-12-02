@@ -24,6 +24,7 @@ nonisolated struct CustomerBootstrap: Codable, Equatable, Sendable {
         case ageGateVersion = "age_gate_version"
         case featureFlags = "feature_flags"
         case locations
+        case pushCampaigns = "push_campaigns"
 
     }
 
@@ -39,5 +40,6 @@ nonisolated struct CustomerBootstrap: Codable, Equatable, Sendable {
     let ageGateVersion: Int
     let featureFlags: [String: Bool]?
     let locations: [BootstrapLocation]
+    let pushCampaigns: PushCampaignBootstrap?
 
 }
