@@ -21,14 +21,15 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
     private let connectivityService: ConnectivityServiceProtocol
     private let viewLifecycleService: ViewLifecycleServiceProtocol
     private let storeSessionService: StoreSessionServiceProtocol
+    private let marketingPushService: MarketingPushService
+    private let pushNotificationService: PushNotificationServiceProtocol
 
     private var cancelBag: CancelBag!
     private var foregroundUserRefreshTask: Task<Void, Never>?
-    private var registerDeviceTokenTask: Task<Void, Never>?
-    private var deviceRegistrationId: UUID?
     private var healthCheckTask: Task<Void, Never>?
     private var storeBootstrapTask: Task<Void, Never>?
     private var hasStarted: Bool = false
+    private weak var configuredAppDelegate: AppDelegate?
     private var isSplashAnimationCompleted: Bool = false
     private var isAuthBootstrapCompleted: Bool = false
     private var hasResolvedLaunchGate: Bool = false
@@ -45,7 +46,9 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
          appDelegateService: AppDelegateServiceProtocol,
          connectivityService: ConnectivityServiceProtocol,
          viewLifecycleService: ViewLifecycleServiceProtocol,
-         storeSessionService: StoreSessionServiceProtocol) {
+         storeSessionService: StoreSessionServiceProtocol,
+         marketingPushService: MarketingPushService,
+         pushNotificationService: PushNotificationServiceProtocol) {
 
         self.launchService = launchService
         self.environmentService = environmentService
@@ -56,6 +59,8 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
         self.connectivityService = connectivityService
         self.viewLifecycleService = viewLifecycleService
         self.storeSessionService = storeSessionService
+        self.marketingPushService = marketingPushService
+        self.pushNotificationService = pushNotificationService
 
         self.logInit()
 
@@ -74,8 +79,14 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
 
     func setup(appDelegate: AppDelegate) {
 
-        self.appDelegateService
-            .setup(appDelegate: appDelegate)
+        guard self.configuredAppDelegate !== appDelegate else { return }
+
+        self.configuredAppDelegate = appDelegate
+        self.appDelegateService.setup(appDelegate: appDelegate)
+        appDelegate.configureCampaigns(
+            pushNotificationService: self.pushNotificationService,
+            marketingPushService: self.marketingPushService
+        )
 
     }
 
@@ -114,10 +125,6 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
             .userPublisher
             .receiveOnMain()
             .sink { [weak self] user in
-
-                self?.registerDeviceTokenTask?.cancel()
-                self?.registerDeviceTokenTask = nil
-                self?.deviceRegistrationId = nil
 
                 guard let self else { return }
                 guard !self.didResolveInitialAuthState else { return }
@@ -178,22 +185,6 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
             .store(in: &self.cancelBag)
 
         self.authService
-            .currentUserPublisher
-            .receiveOnMain()
-            .sink { [weak self] user in
-
-                self?.registerDeviceTokenTask?.cancel()
-                self?.registerDeviceTokenTask = nil
-                self?.deviceRegistrationId = nil
-
-                guard user != nil else { return }
-                guard let deviceToken = self?.appDelegateService.deviceToken else { return }
-                self?.registerDeviceToken(deviceToken)
-
-            }
-            .store(in: &self.cancelBag)
-
-        self.authService
             .onError
             .receiveOnMain()
             .sink { error in
@@ -204,31 +195,23 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
             }
             .store(in: &self.cancelBag)
 
-        self.appDelegateService
-            .deviceTokenPublisher
-            .receiveOnMain()
-            .sink { [weak self] token in
-
-                guard let token else { return }
-                self?.registerDeviceToken(token)
-
-            }
-            .store(in: &self.cancelBag)
-
         self.connectivityService
             .onHasNetworkConnection
             .receiveOnMain()
-            .sink { hasNetworkConnection in
+            .sink { [weak self] hasNetworkConnection in
 
-                guard !hasNetworkConnection else { return }
-                onNoNetwork()
+                if hasNetworkConnection {
+                    self?.marketingPushService.refresh()
+                } else {
+                    onNoNetwork()
+                }
 
             }
             .store(in: &self.cancelBag)
 
         self.viewLifecycleService
             .onWillEnterForeground
-            .dropFirst(2)
+            .dropFirst()
             .receiveOnMain()
             .sink { [weak self] _ in
                 self?.scheduleForegroundUserRefresh()
@@ -236,63 +219,14 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
             }
             .store(in: &self.cancelBag)
 
-    }
+        self.viewLifecycleService
+            .onDidBecomeActive
+            .compactMap { $0 }
+            .receiveOnMain()
+            .sink { [weak self] _ in self?.marketingPushService.refresh() }
+            .store(in: &self.cancelBag)
 
-    private func registerDeviceToken(_ token: String) {
-
-        guard let user = self.authService.currentUser,
-              let externalId = self.firebaseService.user?.uid,
-              user.externalId == externalId else { return }
-
-        self.registerDeviceTokenTask?.cancel()
-
-        let apiService = self.apiService
-        let authService = self.authService
-        let firebaseService = self.firebaseService
-        let userId = user.id
-        let registrationId = UUID()
-        self.deviceRegistrationId = registrationId
-
-        self.registerDeviceTokenTask = Task { @MainActor [weak self] in
-
-            defer {
-
-                if self?.deviceRegistrationId == registrationId {
-
-                    self?.registerDeviceTokenTask = nil
-                    self?.deviceRegistrationId = nil
-
-                }
-
-            }
-
-            do {
-
-                guard !Task.isCancelled,
-                      self?.deviceRegistrationId == registrationId,
-                      authService.currentUser?.id == userId,
-                      firebaseService.user?.uid == externalId else { return }
-
-                try await apiService.registerDevice(
-                    token: token,
-                    userId: userId
-                )
-
-            }
-            catch {
-
-                guard !Task.isCancelled,
-                      self?.deviceRegistrationId == registrationId,
-                      authService.currentUser?.id == userId,
-                      firebaseService.user?.uid == externalId else { return }
-                self?.logError(
-                    title: "Device Token Registration Error",
-                    message: error.getMessageForError()
-                )
-
-            }
-
-        }
+        self.marketingPushService.refresh()
 
     }
 
@@ -408,7 +342,6 @@ final class RootStartupService: RootStartupServiceProtocol, Loggable {
     private func cancelTasks() {
 
         self.foregroundUserRefreshTask?.cancel()
-        self.registerDeviceTokenTask?.cancel()
         self.healthCheckTask?.cancel()
         self.storeBootstrapTask?.cancel()
 

@@ -23,7 +23,6 @@ nonisolated struct CustomerLocationMembership: Codable, Identifiable, Sendable {
         case leftAt = "left_at"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
-        case notificationPreference = "notification_preference"
         case customerDisplayName = "customer_display_name"
 
     }
@@ -39,7 +38,6 @@ nonisolated struct CustomerLocationMembership: Codable, Identifiable, Sendable {
     let leftAt: Date?
     let createdAt: Date
     let updatedAt: Date
-    let notificationPreference: CustomerNotificationPreference?
     let customerDisplayName: String?
 
 }

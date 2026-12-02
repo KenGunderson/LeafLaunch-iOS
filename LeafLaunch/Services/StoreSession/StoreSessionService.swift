@@ -11,6 +11,7 @@ final class StoreSessionService: StoreSessionServiceProtocol, Loggable {
     private let authService: AuthServiceProtocol
     private let userDefaultsService: UserDefaultsServiceProtocol
     private let tabBarNavigationService: TabBarNavigationService
+    private let marketingPushService: MarketingPushService
 
     private var userSubscription: AnyCancellable?
     private var selectLocationTask: Task<Void, Never>?
@@ -69,12 +70,14 @@ final class StoreSessionService: StoreSessionServiceProtocol, Loggable {
     init(apiService: APIServiceProtocol,
          authService: AuthServiceProtocol,
          userDefaultsService: UserDefaultsServiceProtocol,
-         tabBarNavigationService: TabBarNavigationService) {
+         tabBarNavigationService: TabBarNavigationService,
+         marketingPushService: MarketingPushService) {
 
         self.apiService = apiService
         self.authService = authService
         self.userDefaultsService = userDefaultsService
         self.tabBarNavigationService = tabBarNavigationService
+        self.marketingPushService = marketingPushService
 
         logInit()
 
@@ -132,6 +135,7 @@ final class StoreSessionService: StoreSessionServiceProtocol, Loggable {
             try validate(configuration: configuration)
 
             self.configuration = configuration
+            self.marketingPushService.updateCatalog(from: configuration)
             self.userDefaultsService.applyStoreTheme(branding: configuration.branding)
 
             switch configuration.state {
@@ -522,6 +526,7 @@ final class StoreSessionService: StoreSessionServiceProtocol, Loggable {
         self.error = nil
         self.tabBarNavigationService.initializeStoreExperience(locationId: locationId)
         self.state = .store
+        self.marketingPushService.enterStore()
 
     }
 

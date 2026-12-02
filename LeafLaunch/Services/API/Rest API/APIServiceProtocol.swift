@@ -24,7 +24,6 @@ protocol APIProtocol: AnyObject, Sendable, Loggable {
 protocol APIServiceProtocol: APIProtocol {
 
     var accessToken: String? { get set }
-    var deviceToken: String? { get }
     var environment: AppEnvironment? { get }
     var hostURL: String { get }
 
@@ -32,10 +31,12 @@ protocol APIServiceProtocol: APIProtocol {
 
     @concurrent func getHealth() async throws
 
-    // Device
+    // Marketing pushes
 
-    @concurrent func registerDevice(token: String, userId: String) async throws
-    @concurrent func signOutCustomerDevice(installationId: String) async throws
+    @concurrent func recordMarketingPushOpen(_ receipt: MarketingPushState.Receipt, installationNonce: String) async throws
+    @concurrent func getCampaignProduct(locationId: String, storeProductId: String) async throws -> Product?
+    @concurrent func getCampaignPromotion(locationId: String, promotionId: String) async throws -> Promotion
+    @concurrent func getCampaignEvent(locationId: String, eventId: String) async throws -> StoreEvent
 
     // Users
 
@@ -82,7 +83,8 @@ extension APIProtocol {
                       parameters: [String: Any] = [:],
                       headers: [String: String] = [:],
                       retryPolicy: APIRetryPolicy? = nil,
-                      requiresAuthentication: Bool = true) async throws(APIError) -> Data {
+                      requiresAuthentication: Bool = true,
+                      logsBody: Bool = true) async throws(APIError) -> Data {
 
         var apiLogResponse: APILogResponse?
 
@@ -103,7 +105,8 @@ extension APIProtocol {
             queryParameters: queryParameters,
             body: .json(parameters),
             accessToken: accessToken,
-            headers: headers
+            headers: headers,
+            logsBody: logsBody
         )
 
         let (data, response, attemptCount) = try await performRequestWithRetry(
@@ -121,7 +124,7 @@ extension APIProtocol {
             statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
             headers: request.allHTTPHeaderFields ?? [:],
             queryParameters: queryParameters,
-            body: parameters,
+            body: logsBody ? parameters : [:],
             responseData: data,
             attemptCount: attemptCount
         )
@@ -527,7 +530,8 @@ extension APIProtocol {
                      queryParameters: [String: String],
                      body: RequestBody,
                      accessToken: String?,
-                     headers: [String: String] = [:]) throws(APIError) -> URLRequest {
+                     headers: [String: String] = [:],
+                     logsBody: Bool = true) throws(APIError) -> URLRequest {
 
         guard !self.hostURL.isEmpty else {
 
@@ -632,7 +636,7 @@ extension APIProtocol {
             method: method,
             url: request.url,
             queryParameters: queryParameters,
-            body: body
+            body: logsBody ? body : .none
         ))
 
         return request

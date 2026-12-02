@@ -857,7 +857,6 @@ enum MockCustomerModels {
             leftAt: nil,
             createdAt: existingMembership?.createdAt ?? joinedAt,
             updatedAt: existingMembership?.updatedAt ?? (isSeededMembership ? sessionDate.addingTimeInterval(-3_600) : Date()),
-            notificationPreference: nil,
             customerDisplayName: customerAccount.displayName
         )
 

@@ -7,7 +7,7 @@
 
 import SwiftUI
 import UIKit
-import UserNotificationsUI
+import UserNotifications
 import Combine
 import FirebaseCore
 @preconcurrency import FirebaseMessaging
@@ -22,14 +22,41 @@ class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotifi
     private(set) var pushNotificationTappedPublisher = PassthroughSubject<UNNotification, Never>()
     private(set) var appWillTerminatePublisher = PassthroughSubject<Void, Never>()
 
+    private var pushNotificationService: PushNotificationServiceProtocol?
+    private var marketingPushService: MarketingPushService?
+    private var pendingCampaignTaps: [UNNotification] = []
+    private var fcmLookupId: UUID?
+    private var lastDeliveredAPNsToken: Data?
+
+    func configureCampaigns(pushNotificationService: PushNotificationServiceProtocol,
+                            marketingPushService: MarketingPushService) {
+
+        self.pushNotificationService = pushNotificationService
+        self.marketingPushService = marketingPushService
+        marketingPushService.connectToAppDelegate()
+
+        let pendingTaps = self.pendingCampaignTaps
+        self.pendingCampaignTaps.removeAll()
+        if !pendingTaps.isEmpty {
+
+            Task { @MainActor in
+
+                for notification in pendingTaps {
+                    await pushNotificationService.handleCampaignTap(notification)
+                }
+
+            }
+
+        }
+
+    }
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
 
         #if !LEAFLAUNCH_MOCK
             FirebaseApp.configureIfNeeded()
             Messaging.messaging().delegate = self
-
-            UIApplication.shared.registerForRemoteNotifications()
         #endif
 
         UNUserNotificationCenter.current().delegate = self
@@ -58,29 +85,21 @@ class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotifi
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
 
         #if !LEAFLAUNCH_MOCK
-            Messaging.messaging().apnsToken = deviceToken
+            guard let marketing = self.marketingPushService, marketing.expectsAPNsToken else { return }
 
-            Messaging.messaging().token { [weak self] token, error in
+            let messaging = Messaging.messaging()
 
-                Task { @MainActor [weak self] in
+            if self.lastDeliveredAPNsToken != deviceToken {
 
-                    if let error {
-
-                        self?.logError(
-                            title: "FCM Registration Token Error",
-                            message: error.getMessageForError()
-                        )
-                        return
-
-                    }
-
-                    if let token {
-                        self?.publishFCMToken(token)
-                    }
-
-                }
+                self.lastDeliveredAPNsToken = deviceToken
+                self.fcmLookupId = nil
+                publishFCMToken(nil)
 
             }
+
+            messaging.apnsToken = deviceToken
+            marketing.receiveAPNSToken(deviceToken)
+            requestFCMToken(from: messaging)
         #endif
 
     }
@@ -88,15 +107,67 @@ class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotifi
     func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
 
         #if !LEAFLAUNCH_MOCK
-            guard messaging.apnsToken != nil, let fcmToken else { return }
-            self.publishFCMToken(fcmToken)
+            guard messaging.apnsToken != nil else { return }
+
+            if fcmToken != nil {
+                self.fcmLookupId = nil
+            }
+
+            publishFCMToken(fcmToken)
+
+            if fcmToken == nil && self.marketingPushService?.expectsAPNsToken == true {
+                requestFCMToken(from: messaging)
+            }
         #endif
 
     }
 
-    private func publishFCMToken(_ token: String) {
+    private func requestFCMToken(from messaging: Messaging) {
+
+        guard self.fcmLookupId == nil else { return }
+        let lookupId = UUID()
+        self.fcmLookupId = lookupId
+
+        messaging.token { [weak self] token, error in
+
+            Task { @MainActor [weak self] in
+
+                guard let self,
+                      self.fcmLookupId == lookupId else { return }
+
+                self.fcmLookupId = nil
+                guard self.marketingPushService?.expectsAPNsToken == true else { return }
+
+                if let token {
+
+                    publishFCMToken(token)
+
+                } else {
+
+                    self.marketingPushService?.registrationFailed()
+
+                    if let error {
+
+                        self.logError(
+                            title: "FCM Registration Token Error",
+                            message: error.getMessageForError()
+                        )
+
+                    }
+
+                }
+
+            }
+
+        }
+
+    }
+
+    private func publishFCMToken(_ token: String?) {
 
         guard self.deviceTokenPublisher.value != token else { return }
+
+        self.marketingPushService?.receiveMessagingToken(token)
         self.deviceTokenPublisher.send(token)
 
     }
@@ -104,6 +175,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotifi
     func application(_ application: UIApplication,
                      didFailToRegisterForRemoteNotificationsWithError error: Error) {
 
+        self.marketingPushService?.registrationFailed()
         self.logError(
             title: "Did Fail To Register For Remote Notifications",
             message: error.getMessageForError()
@@ -112,30 +184,37 @@ class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotifi
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                willPresent notification: UNNotification,
-                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+                                willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
 
-        self.log(
-            level: .info,
-            message: "Will Present Notification: \(notification.request.content)"
-        )
+        if MarketingPushPayload.isCampaign(notification.request.content.userInfo) {
+            return await self.pushNotificationService?.campaignPresentation(for: notification) ?? []
+        }
 
-        pushNotificationPublisher.send(notification)
-        completionHandler([.banner, .badge, .sound])
+        self.pushNotificationPublisher.send(notification)
+        return [.banner, .badge, .sound]
 
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
+                                didReceive response: UNNotificationResponse) async {
 
-        self.log(
-            level: .info,
-            message: "Did Receive Notification: \(response.notification.request.content)"
-        )
+        let notification = response.notification
 
-        pushNotificationTappedPublisher.send(response.notification)
-        completionHandler()
+        if MarketingPushPayload.isCampaign(notification.request.content.userInfo) {
+
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+
+            if let pushNotificationService = self.pushNotificationService {
+                await pushNotificationService.handleCampaignTap(notification)
+            } else {
+                self.pendingCampaignTaps.append(notification)
+            }
+
+            return
+
+        }
+
+        self.pushNotificationTappedPublisher.send(notification)
 
     }
 

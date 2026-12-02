@@ -17,6 +17,9 @@ protocol PushNotificationServiceProtocol: AnyObject, Loggable {
     func parseRemoteNotification(_ pushNotification: UNNotification,
                                  isTapped: Bool)
 
+    func campaignPresentation(for notification: UNNotification) async -> UNNotificationPresentationOptions
+    func handleCampaignTap(_ notification: UNNotification) async
+
     func setup(navigationService: NavigationService)
 
 }

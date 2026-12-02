@@ -15,7 +15,6 @@ final class APIService: APIServiceProtocol {
 
     private let analyticsService: AnalyticsServiceProtocol
     private let environmentService: EnvironmentServiceProtocol
-    private let appDelegateService: AppDelegateServiceProtocol
     private let firebaseService: FirebaseServiceProtocol
 
     internal let networkSession: URLSession
@@ -24,7 +23,6 @@ final class APIService: APIServiceProtocol {
     internal let retryPolicy: APIRetryPolicy
 
     internal var accessToken: String?
-    internal var deviceToken: String?
     internal var environment: AppEnvironment?
 
     private var cancelBag: CancelBag!
@@ -60,7 +58,6 @@ final class APIService: APIServiceProtocol {
 
     init(analyticsService: AnalyticsServiceProtocol,
          environmentService: EnvironmentServiceProtocol,
-         appDelegateService: AppDelegateServiceProtocol,
          firebaseService: FirebaseServiceProtocol,
          networkSession: URLSession? = nil,
          requestTimeout: TimeInterval = Constants.Runtime.apiRequestTimeout,
@@ -69,7 +66,6 @@ final class APIService: APIServiceProtocol {
 
         self.analyticsService = analyticsService
         self.environmentService = environmentService
-        self.appDelegateService = appDelegateService
         self.firebaseService = firebaseService
         self.requestTimeout = requestTimeout
         self.resourceTimeout = resourceTimeout
@@ -101,17 +97,6 @@ final class APIService: APIServiceProtocol {
     private func bindSubscribers() {
 
         self.cancelBag = CancelBag()
-
-        self.appDelegateService
-            .deviceTokenPublisher
-            .receiveOnMain()
-            .sink { [weak self] deviceToken in
-
-                self?.log(message: "Device token: \(deviceToken ?? "NIL")")
-                self?.deviceToken = deviceToken
-
-            }
-            .store(in: &self.cancelBag)
 
         self.environmentService
             .environmentPublisher
