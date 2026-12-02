@@ -92,11 +92,19 @@ extension Container {
 
     // PUSH NOTIFICATION
 
+    var marketingPushService: Factory<MarketingPushService> {
+        self { @MainActor in MarketingPushService(apiService: self.apiService()) }
+            .singleton
+    }
+
     var pushNotificationService: Factory<PushNotificationServiceProtocol> {
         self { @MainActor in
 
             PushNotificationService(
-                viewLifecycleService: self.viewLifecycleService()
+                marketingPushService: self.marketingPushService(),
+                storeSessionService: self.storeSessionService(),
+                tabBarNavigationService: self.tabBarNavigationService(),
+                apiService: self.apiService()
             )
 
         }
@@ -129,7 +137,6 @@ extension Container {
             APIService(
                 analyticsService: self.analyticsService(),
                 environmentService: self.environmentService(),
-                appDelegateService: self.appDelegateService(),
                 firebaseService: self.firebaseService()
             )
 
@@ -151,7 +158,8 @@ extension Container {
                 apiService: self.apiService(),
                 authService: self.authService(),
                 userDefaultsService: self.userDefaultsService(),
-                tabBarNavigationService: self.tabBarNavigationService()
+                tabBarNavigationService: self.tabBarNavigationService(),
+                marketingPushService: self.marketingPushService()
             )
 
         }
@@ -188,7 +196,9 @@ extension Container {
                 appDelegateService: self.appDelegateService(),
                 connectivityService: self.connectivityService(),
                 viewLifecycleService: self.viewLifecycleService(),
-                storeSessionService: self.storeSessionService()
+                storeSessionService: self.storeSessionService(),
+                marketingPushService: self.marketingPushService(),
+                pushNotificationService: self.pushNotificationService()
             )
 
         }

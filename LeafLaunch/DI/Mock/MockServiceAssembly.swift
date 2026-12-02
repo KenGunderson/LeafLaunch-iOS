@@ -186,7 +186,6 @@ final class MockAPIService: APIServiceProtocol, @unchecked Sendable {
     internal let loggerEmoji: String = "🌐"
 
     var accessToken: String? = nil
-    var deviceToken: String? = nil
     var environment: AppEnvironment? = nil
     let networkSession: URLSession = .shared
     let requestTimeout: TimeInterval = Constants.Runtime.apiRequestTimeout
@@ -238,10 +237,6 @@ final class MockAPIService: APIServiceProtocol, @unchecked Sendable {
     func updateUser(user: LLUser) async throws {}
     func createUser(user: LLUser) async throws -> LLUser { user }
     func deleteUser(user: LLUser) async throws {}
-
-    // Device
-
-    func registerDevice(token: String, userId: String) async throws {}
 
 }
 
@@ -510,6 +505,8 @@ final class MockPushNotificationService: PushNotificationServiceProtocol, @unche
 
     func parsePushNotification(_ pushNotification: UNNotification?, isTapped: Bool) {}
     func parseRemoteNotification(_ pushNotification: UNNotification, isTapped: Bool) {}
+    func campaignPresentation(for notification: UNNotification) async -> UNNotificationPresentationOptions { [] }
+    func handleCampaignTap(_ notification: UNNotification) async {}
     func setup(navigationService: NavigationService) {}
 
 }
@@ -590,6 +587,11 @@ final class MockServiceAssembly {
         container.firebaseService.register { @MainActor in MockFirebaseService() }
         container.connectivityService.register { @MainActor in MockConnectivityService() }
         container.apiService.register { @MainActor in MockAPIService() }
+        container.marketingPushService.register { @MainActor in
+
+            MarketingPushService(apiService: container.apiService(), isLocal: true)
+
+        }
         container.authService.register { @MainActor in
 
             MockAuthService(
@@ -615,6 +617,11 @@ final class MockServiceAssembly {
         container.launchScreenService.register { @MainActor in MockLaunchScreenService() }
         container.viewLifecycleService.register { @MainActor in MockViewLifecycleService() }
         container.apiService.register { @MainActor in MockAPIService() }
+        container.marketingPushService.register { @MainActor in
+
+            MarketingPushService(apiService: container.apiService(), isLocal: true)
+
+        }
         container.authService.register { @MainActor in
 
             MockAuthService(
@@ -630,7 +637,8 @@ final class MockServiceAssembly {
                 apiService: container.apiService(),
                 authService: container.authService(),
                 userDefaultsService: container.userDefaultsService(),
-                tabBarNavigationService: container.tabBarNavigationService()
+                tabBarNavigationService: container.tabBarNavigationService(),
+                marketingPushService: container.marketingPushService()
             )
 
         }
@@ -645,7 +653,9 @@ final class MockServiceAssembly {
                 appDelegateService: container.appDelegateService(),
                 connectivityService: container.connectivityService(),
                 viewLifecycleService: container.viewLifecycleService(),
-                storeSessionService: container.storeSessionService()
+                storeSessionService: container.storeSessionService(),
+                marketingPushService: container.marketingPushService(),
+                pushNotificationService: container.pushNotificationService()
             )
 
         }

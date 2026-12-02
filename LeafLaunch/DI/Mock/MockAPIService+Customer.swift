@@ -2,7 +2,34 @@ import Foundation
 
 extension MockAPIService {
 
-    func signOutCustomerDevice(installationId: String) async throws {}
+    func recordMarketingPushOpen(_ receipt: MarketingPushState.Receipt, installationNonce: String) async throws {}
+
+    func getCampaignProduct(locationId: String, storeProductId: String) async throws -> Product? {
+
+        let page = try await getCustomerProducts(locationId: locationId, query: .init())
+        return page.data.first { $0.storeProductId.lowercased() == storeProductId }
+
+    }
+
+    func getCampaignPromotion(locationId: String, promotionId: String) async throws -> Promotion {
+
+        let promotions = try await getCustomerPromotions(locationId: locationId)
+        guard let promotion = promotions.first(where: { $0.id.lowercased() == promotionId }) else {
+            throw customerNotFound()
+        }
+        return promotion
+
+    }
+
+    func getCampaignEvent(locationId: String, eventId: String) async throws -> StoreEvent {
+
+        let page = try await getCustomerEvents(locationId: locationId, offset: 0, limit: 100)
+        guard let event = page.data.first(where: { $0.id.lowercased() == eventId }) else {
+            throw customerNotFound()
+        }
+        return event
+
+    }
 
     func getCustomerBootstrap(appKey: String) async throws -> CustomerBootstrap {
 

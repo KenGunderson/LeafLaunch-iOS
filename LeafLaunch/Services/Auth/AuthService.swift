@@ -241,23 +241,6 @@ final class AuthService: AuthServiceProtocol {
 
             self.initialUserLoadTask?.cancel()
 
-            if self.currentUser != nil, self.firebaseService.user != nil {
-
-                do {
-                    try await self.apiService.signOutCustomerDevice(installationId: Constants.Device.deviceId)
-                }
-                catch {
-
-                    guard !Task.isCancelled else { throw CancellationError() }
-                    self.logError(
-                        title: "Device Sign Out Error",
-                        message: error.getMessageForError()
-                    )
-
-                }
-
-            }
-
             globalTabBarNavigationService?.resetPathItems()
             try self.firebaseService.logout()
             await self.userDefaultsService.logout()
