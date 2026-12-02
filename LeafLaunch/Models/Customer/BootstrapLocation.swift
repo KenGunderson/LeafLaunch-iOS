@@ -11,6 +11,7 @@ nonisolated struct BootstrapLocation: Codable, Equatable, Hashable, Identifiable
         case countryCode = "country_code"
         case region
         case agePolicy = "age_policy"
+        case pushTopic = "push_topic"
 
     }
 
@@ -21,5 +22,6 @@ nonisolated struct BootstrapLocation: Codable, Equatable, Hashable, Identifiable
     let countryCode: String?
     let region: String?
     let agePolicy: EffectiveAgePolicy
+    let pushTopic: String?
 
 }
