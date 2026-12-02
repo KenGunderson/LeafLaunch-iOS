@@ -105,7 +105,8 @@ class MockViewModelAssembly {
                 analyticsService: container.analyticsService(),
                 environmentService: container.environmentService(),
                 userDefaultsService: container.userDefaultsService(),
-                viewLifecycleService: container.viewLifecycleService()
+                viewLifecycleService: container.viewLifecycleService(),
+                marketingPushService: container.marketingPushService()
             )
 
         }

@@ -121,7 +121,8 @@ extension Container {
                 analyticsService: self.analyticsService(),
                 environmentService: self.environmentService(),
                 userDefaultsService: self.userDefaultsService(),
-                viewLifecycleService: self.viewLifecycleService()
+                viewLifecycleService: self.viewLifecycleService(),
+                marketingPushService: self.marketingPushService()
             )
 
         }

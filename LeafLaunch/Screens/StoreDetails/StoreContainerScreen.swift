@@ -4,6 +4,8 @@ struct StoreContainerScreen: GPView {
 
     @Environment(\.style) private var style
 
+    @State private var showsMarketingOptIn = false
+
     @StateObject private var viewModel: StoreContainerViewModel
 
     init(viewModel: StoreContainerViewModel) {
@@ -32,6 +34,29 @@ struct StoreContainerScreen: GPView {
         .tint(RNColorSource.palette(.link))
         .environment(self.viewModel.tabBarNavigationService)
         .onFirstAppear { [weak viewModel] in viewModel?.handleFirstAppear() }
+        .onReceive(self.viewModel.marketingPushService.$canOfferOptIn.receiveOnMain()) { canOffer in
+
+            guard self.viewModel.locationId != nil,
+                  canOffer, self.viewModel.marketingPushService.claimOptInOffer() else { return }
+
+            self.showsMarketingOptIn = true
+
+        }
+        .alert("Get offers and Store news?", isPresented: self.$showsMarketingOptIn) {
+            marketingOptInActions()
+        } message: {
+            Text("Allow marketing notifications about offers and events. You can turn them off anytime in Settings.")
+        }
+
+    }
+
+    @ContentBuilder
+    private func marketingOptInActions() -> some View {
+
+        Button("Allow Marketing Notifications") {
+            self.viewModel.marketingPushService.setMasterEnabled(true)
+        }
+        Button("Not Now", role: .cancel) {}
 
     }
 
