@@ -21,12 +21,16 @@ final class SettingsViewModel: ViewModel {
     private let userDefaultsService: UserDefaultsServiceProtocol
     private let viewLifecycleService: ViewLifecycleServiceProtocol
 
+    let marketingPushService: MarketingPushService
+
     private weak var navigationService: NavigationService?
     private var logoutTask: Task<Void, Never>?
 
     @Published private(set) var shouldDismiss: Bool = false
     @Published var shouldShowRateAppAlert: Bool = false
     @Published var shouldShowMailComposer: Bool = false
+
+    var canLogOut: Bool { self.authService.currentUser != nil }
 
     @MainActor
     var appVersion: String {
@@ -54,7 +58,8 @@ final class SettingsViewModel: ViewModel {
          analyticsService: AnalyticsServiceProtocol,
          environmentService: EnvironmentServiceProtocol,
          userDefaultsService: UserDefaultsServiceProtocol,
-         viewLifecycleService: ViewLifecycleServiceProtocol) {
+         viewLifecycleService: ViewLifecycleServiceProtocol,
+         marketingPushService: MarketingPushService) {
 
         self.authService = authService
         self.apiService = apiService
@@ -63,6 +68,7 @@ final class SettingsViewModel: ViewModel {
         self.environmentService = environmentService
         self.userDefaultsService = userDefaultsService
         self.viewLifecycleService = viewLifecycleService
+        self.marketingPushService = marketingPushService
 
         self.logInit()
 
@@ -103,6 +109,7 @@ final class SettingsViewModel: ViewModel {
     func handleFirstAppear() {
 
         track()
+        self.marketingPushService.refresh()
 
     }
 

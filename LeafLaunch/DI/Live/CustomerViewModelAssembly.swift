@@ -29,7 +29,8 @@ extension Container {
                 analyticsService: self.analyticsService(),
                 detailsViewModel: self.storeDetailsViewModel(),
                 productListViewModel: self.productListViewModel(),
-                accountDetailsViewModel: self.accountDetailsViewModel()
+                accountDetailsViewModel: self.accountDetailsViewModel(),
+                marketingPushService: self.marketingPushService()
             )
 
         }

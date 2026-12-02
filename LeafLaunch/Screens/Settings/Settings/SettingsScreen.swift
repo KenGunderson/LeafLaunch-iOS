@@ -83,7 +83,7 @@ struct SettingsScreen: GPView {
     @ContentBuilder
     private func content() -> some View {
 
-        let settings: [Route.SettingRoute] = Route.SettingRoute.allCases
+        let settings = Route.SettingRoute.allCases.filter { $0 != .logout || self.viewModel.canLogOut }
         let groups = Dictionary(
             grouping: settings,
             by: { $0.category }
@@ -93,12 +93,13 @@ struct SettingsScreen: GPView {
 
         RNStaggeredView(config: config) {
 
+            MarketingNotificationSettingsSection(service: self.viewModel.marketingPushService)
+
             ForEach(categories, id: \.self) { category in
 
                 settingsSection(
                     category: category,
-                    settings: groups[category] ?? [],
-                    isFirst: category == categories.first
+                    settings: groups[category] ?? []
                 )
 
             }
@@ -110,9 +111,7 @@ struct SettingsScreen: GPView {
     }
 
     @ContentBuilder
-    private func settingsSection(category: String,
-                                 settings: [Route.SettingRoute],
-                                 isFirst: Bool) -> some View {
+    private func settingsSection(category: String, settings: [Route.SettingRoute]) -> some View {
 
         if category == "Logout" {
 
@@ -138,7 +137,7 @@ struct SettingsScreen: GPView {
                 }
 
             }
-            .runePadding(.top, isFirst ? LLSpacing.none : LLSpacing.listRow)
+            .runePadding(.top, LLSpacing.listRow)
 
         }
 

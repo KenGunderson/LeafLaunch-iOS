@@ -13,6 +13,7 @@ final class StoreContainerViewModel: ViewModel {
     let detailsViewModel: StoreDetailsViewModel
     let productListViewModel: ProductListViewModel
     let accountDetailsViewModel: AccountDetailsViewModel
+    let marketingPushService: MarketingPushService
 
     private(set) var locationId: String?
 
@@ -21,7 +22,8 @@ final class StoreContainerViewModel: ViewModel {
          analyticsService: AnalyticsServiceProtocol,
          detailsViewModel: StoreDetailsViewModel,
          productListViewModel: ProductListViewModel,
-         accountDetailsViewModel: AccountDetailsViewModel) {
+         accountDetailsViewModel: AccountDetailsViewModel,
+         marketingPushService: MarketingPushService) {
 
         self.storeSessionService = storeSessionService
         self.tabBarNavigationService = tabBarNavigationService
@@ -29,6 +31,7 @@ final class StoreContainerViewModel: ViewModel {
         self.detailsViewModel = detailsViewModel
         self.productListViewModel = productListViewModel
         self.accountDetailsViewModel = accountDetailsViewModel
+        self.marketingPushService = marketingPushService
 
         logInit()
 

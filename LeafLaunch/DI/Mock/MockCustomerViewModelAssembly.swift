@@ -24,7 +24,8 @@ final class MockCustomerViewModelAssembly {
                 analyticsService: container.analyticsService(),
                 detailsViewModel: container.storeDetailsViewModel(),
                 productListViewModel: container.productListViewModel(),
-                accountDetailsViewModel: container.accountDetailsViewModel()
+                accountDetailsViewModel: container.accountDetailsViewModel(),
+                marketingPushService: container.marketingPushService()
             )
 
         }
